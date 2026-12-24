@@ -234,10 +234,9 @@ actuals, `AutoDownloadPlan`); tests in `commonTest/.../download/`, `WifiGateTest
 
 - Website: `docs/` → Firebase Hosting (`firebase deploy --only hosting`), live at
   https://armstrong-and-getty-podcast.web.app (cleanUrls; store-listing URLs
-  `/privacy` and `/support`). **Hold:** `docs/support.html` and `docs/privacy.html` describe the
-  "Download over Wi-Fi only" setting — don't deploy hosting from a tree containing that wording
-  until app builds with the setting are live on both stores (any unrelated site fix deployed
-  earlier would publish it too).
+  `/privacy` and `/support`). The Wi-Fi-only wording hold ended
+  2026-12-24 (iOS 1.0.3 and Android 2.0.5 are live). `docs/privacy.html` also covers listening
+  time: deploy it before iOS 1.0.4 / Android 2.0.6 reach listeners.
 - Android release signing: the Play **upload keystore is never in the repo** — it
   lives in `~/keystores/armstrong-and-getty-podcast/` (Brett's machine) and in GitHub
   Actions secrets (`ANDROID_KEYSTORE_BASE64/_PASSWORD`, `ANDROID_KEY_ALIAS/_PASSWORD`).
