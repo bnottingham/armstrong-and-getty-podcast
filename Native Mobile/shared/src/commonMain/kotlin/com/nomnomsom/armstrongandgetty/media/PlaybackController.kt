@@ -43,6 +43,9 @@ class PlaybackController(
         /** Companion key carrying the downloaded file's path, so the service can swap
          *  back to local playback when a Cast session ends. */
         const val EXTRA_LOCAL_PATH = "local_path"
+
+        /** The show day an item belongs to, so the service can report listening per episode. */
+        const val EXTRA_DAY_DATE = "day_date"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -100,7 +103,8 @@ class PlaybackController(
                 title = "$title — ${segmentTitles.getOrElse(index) { "Segment ${index + 1}" }}",
                 artist = "Armstrong & Getty",
                 albumTitle = "Armstrong & Getty On Demand",
-                trackNumber = index + 1
+                trackNumber = index + 1,
+                dayDate = dayDate
             )
         }
 
@@ -144,7 +148,8 @@ class PlaybackController(
                 title = "$dayTitle — ${newSegmentTitles.getOrElse(i) { "Segment ${existingCount + i + 1}" }}",
                 artist = "Armstrong & Getty",
                 albumTitle = "Armstrong & Getty On Demand",
-                trackNumber = existingCount + i + 1
+                trackNumber = existingCount + i + 1,
+                dayDate = dayDate
             )
         }
 

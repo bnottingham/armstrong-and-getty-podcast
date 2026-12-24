@@ -42,6 +42,13 @@ object AnalyticsEvents {
     const val ABOUT_LINK_OPEN = "about_link_open"
 
     /**
+     * Audio really played for `listened_seconds` (real time, not audio time). Sent on pause, on
+     * an episode change and every five minutes while playing, so SUM it; the event count means
+     * nothing. See [ListeningMeter].
+     */
+    const val LISTENING_TIME = "listening_time"
+
+    /**
      * A download was held back because "Download over Wi-Fi only" is on and the device isn't
      * on Wi-Fi. Not a failure. Params: episode_date, `source` = manual | auto | background |
      * setting_changed (the listener turned the setting on while a manual download ran).
@@ -78,4 +85,5 @@ object AnalyticsEvents {
     const val PARAM_QUALIFYING_DAYS = "qualifying_days"
     const val PARAM_ENABLED = "enabled"
     const val PARAM_SOURCE = "source"
+    const val PARAM_LISTENED_SECONDS = "listened_seconds"
 }
