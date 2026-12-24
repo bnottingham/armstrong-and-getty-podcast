@@ -8,7 +8,9 @@ data class PlayerItem(
     val title: String,
     val artist: String,
     val albumTitle: String,
-    val trackNumber: Int
+    val trackNumber: Int,
+    /** The show day (yyyy-MM-dd) this item belongs to. */
+    val dayDate: String
 )
 
 /**

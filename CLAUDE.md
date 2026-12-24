@@ -147,6 +147,26 @@ Swift `AppStoreReviewBridge` in `iOS/FirebaseBridge.swift`, tests in `commonTest
   Android: `adb shell run-as com.nomnomsom.armstrongandgetty cat shared_prefs/in_app_review.xml`.
   A generic-simulator `xcodebuild` needs `ARCHS=arm64` (there is no iosX64 target).
 
+## Listening time (analytics)
+
+`listening_time` reports how long audio really played, in `listened_seconds` (real time: an hour
+of the show at 2x is 30 min), with `episode_date`. It goes out on pause, on an episode change
+and every 5 min while playing, so **sum the seconds; the event count means nothing**. The rules
+are in `shared/.../analytics/ListeningMeter.kt` (tests: `ListeningMeterTest`).
+
+- **One feeder per platform, or time counts twice:** Android `PlaybackService` (covers Android
+  Auto, the notification and Cast with the UI closed); iOS `startListeningMeter()` from
+  `MainViewController`. Never feed it from common code.
+- Any new path that builds MediaItems must also carry `EXTRA_DAY_DATE`; without it the time is
+  still sent, but with no episode.
+- It undercounts, never overcounts: long gaps between updates earn nothing, and up to 5 min is
+  lost if the process is killed mid-play. Cast time stops counting if the phone app is suspended.
+- Separate from the review prompt's credit (`ReviewCoordinator`), which counts only while the
+  phone UI is running.
+- **In Google Analytics** it is the custom metric "Listening time" (event-scoped, seconds), split
+  by episode with the custom dimension "Episode date" (`episode_date`, event-scoped, also on plays
+  and downloads). Both were registered 2026-12-24; neither covers earlier data.
+
 ## Wi-Fi-only downloads (setting)
 
 Code: `shared/.../download/` (`DownloadSettings`, `DownloadPolicy`, `NetworkStatus` + platform
@@ -235,8 +255,8 @@ actuals, `AutoDownloadPlan`); tests in `commonTest/.../download/`, `WifiGateTest
   release + store-presence permissions on this app in Play Console); without it the step logs a
   warning and skips. `play-api-check.yml` verifies the credential without uploading. Bump the versionCode default in
   `Android/build.gradle.kts` for each release (Play rejects a reused code).
-- `.github/workflows/ios-release.yml` is a dispatch-only scaffold that fails fast
-  until the Apple signing secrets listed in its header are configured.
+- `.github/workflows/ios-release.yml` (tag `v*` or manual dispatch) archives with Xcode cloud
+  signing and uploads to TestFlight, using the App Store Connect secrets listed in its header.
 
 ## SEO research tooling
 

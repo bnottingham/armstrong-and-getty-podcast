@@ -158,6 +158,7 @@ class Media3PlatformPlayer(
         val extras = Bundle().apply {
             putString(PlaybackController.EXTRA_REMOTE_URL, remoteUrl)
             putString(PlaybackController.EXTRA_LOCAL_PATH, filePath)
+            putString(PlaybackController.EXTRA_DAY_DATE, dayDate)
         }
         return MediaItem.Builder()
             .setUri(Uri.parse("file://$filePath"))

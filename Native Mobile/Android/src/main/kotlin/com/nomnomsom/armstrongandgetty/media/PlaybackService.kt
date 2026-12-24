@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.cast.CastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
@@ -28,8 +31,11 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.nomnomsom.armstrongandgetty.analytics.AnalyticsTracker
+import com.nomnomsom.armstrongandgetty.analytics.ListeningMeter
 import com.nomnomsom.armstrongandgetty.data.model.displayLabel
 import com.nomnomsom.armstrongandgetty.data.repository.PodcastRepository
+import com.nomnomsom.armstrongandgetty.media.PlaybackController.Companion.EXTRA_DAY_DATE
 import com.nomnomsom.armstrongandgetty.media.PlaybackController.Companion.EXTRA_LOCAL_PATH
 import com.nomnomsom.armstrongandgetty.media.PlaybackController.Companion.EXTRA_REMOTE_URL
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +61,30 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     /** The Cast player as handed to the session — wrapped with the seek bounds guard. */
     private var castSessionPlayer: Player? = null
     private var mediaSession: MediaLibrarySession? = null
+
+    private val analytics: AnalyticsTracker by inject()
+
+    /** Lives here, not in the UI, so Android Auto and notification listening count too. */
+    private val listeningMeter by lazy {
+        ListeningMeter(analytics, LISTENING_MAX_GAP_MS, SystemClock::elapsedRealtime)
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val listeningTick = Runnable { updateListening() }
+    private val listeningListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = updateListening()
+    }
+
+    /** Reads the session's player: during a Cast handoff the other one still sends events. */
+    private fun updateListening() {
+        mainHandler.removeCallbacks(listeningTick)
+        val player = mediaSession?.player ?: return
+        listeningMeter.update(
+            isPlaying = player.isPlaying,
+            wantsToPlay = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+            episodeDate = player.currentMediaItem?.mediaMetadata?.extras?.getString(EXTRA_DAY_DATE)
+        )
+        if (player.isPlaying) mainHandler.postDelayed(listeningTick, LISTENING_TICK_MS)
+    }
 
     /**
      * CastPlayer's timeline stays empty until the Cast receiver reports its queue back, and
@@ -121,6 +151,9 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build()
         )
+
+        player.addListener(listeningListener)
+        castSessionPlayer?.addListener(listeningListener)
 
         castPlayer?.setSessionAvailabilityListener(object : SessionAvailabilityListener {
             override fun onCastSessionAvailable() {
@@ -191,6 +224,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         newPlayer.playWhenReady = playWhenReady
 
         session.player = newPlayer
+        updateListening()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
@@ -207,6 +241,9 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     }
 
     override fun onDestroy() {
+        updateListening()
+        listeningMeter.flush()
+        mainHandler.removeCallbacks(listeningTick)
         mediaSession?.run {
             player.release()
             release()
@@ -360,6 +397,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
                 val extras = Bundle().apply {
                     putString(EXTRA_REMOTE_URL, segment.audioUrl)
                     localPath?.let { putString(EXTRA_LOCAL_PATH, it) }
+                    putString(EXTRA_DAY_DATE, date)
                 }
                 MediaItem.Builder()
                     .setMediaId("$EPISODE_MEDIA_ID_PREFIX$date#$index")
@@ -470,5 +508,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     private companion object {
         private const val ROOT_ID = "ROOT"
         private const val EPISODE_MEDIA_ID_PREFIX = "episode:"
+
+        private const val LISTENING_TICK_MS = 60_000L
+
+        /** Ticks can run late while the phone sleeps during a Cast; past this, count nothing. */
+        private const val LISTENING_MAX_GAP_MS = 10 * 60_000L
     }
 }
