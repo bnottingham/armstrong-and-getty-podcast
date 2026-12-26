@@ -256,6 +256,18 @@ actuals, `AutoDownloadPlan`); tests in `commonTest/.../download/`, `WifiGateTest
   `Android/build.gradle.kts` for each release (Play rejects a reused code).
 - `.github/workflows/ios-release.yml` (tag `v*` or manual dispatch) archives with Xcode cloud
   signing and uploads to TestFlight, using the App Store Connect secrets listed in its header.
+- **Releasing an already uploaded build** (no build, no store sign-in; manual dispatch only, both
+  default to `mode: check`, which changes nothing): `android-promote.yml` moves a version code from
+  Play's internal track to production at 100% with its release notes; `ios-submit.yml` creates the
+  App Store version, attaches the TestFlight build, sets the notes from
+  `Native Mobile/iOS/whatsnew/whatsnew-en-US` (update it every release; it refuses the live
+  version's notes) and submits. Scripts and tests: `tools/release/`
+  (`python3 -m unittest discover -s tools/release`). Run `mode: release` only on Brett's go-ahead.
+- **Real-phone test guard:** `ios-submit.yml` refuses a build with no TestFlight installs unless
+  `allowUntested` is ticked. Play's API exposes neither installs nor email tester lists, so
+  `android-promote.yml` needs `testedOnPhone` ticked: never tick it without Brett confirming the
+  exact version. As of 2026-12-26 neither store's internal test had any testers switched on, so
+  uploading a test build alone reaches nobody.
 
 ## SEO research tooling
 

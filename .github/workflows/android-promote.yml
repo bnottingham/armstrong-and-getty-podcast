@@ -1,0 +1,43 @@
+name: Android promote to production
+
+# Promotes a build ALREADY on Google Play's internal track to production (100%),
+# keeping its release notes, and sends it for Google's review. No build, no sign-in.
+# "check" (the default) has Google validate the change and then discards it.
+# Logic + tests: tools/release/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionCode:
+        description: "Version code on the internal track, e.g. 10"
+        required: true
+      testedOnPhone:
+        description: "I have run this exact version on a real phone"
+        type: boolean
+        default: false
+      mode:
+        description: "check = change nothing; release = send to production"
+        type: choice
+        options: [check, release]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency: play-store
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the release scripts
+        run: python3 -m unittest discover -s tools/release
+      - name: Promote
+        env:
+          PLAY_JSON_B64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          VERSION_CODE: ${{ inputs.versionCode }}
+          TESTED: ${{ inputs.testedOnPhone }}
+          MODE: ${{ inputs.mode }}
+        run: python3 tools/release/play_promote.py
