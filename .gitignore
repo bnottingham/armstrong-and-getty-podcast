@@ -143,3 +143,4 @@ screenshots/ag-*/
 
 # DataForSEO raw measurement snapshots (tools/seo/dataforseo_pass.py) — local only
 tools/seo/data/
+__pycache__/

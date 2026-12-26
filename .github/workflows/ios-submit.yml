@@ -1,0 +1,57 @@
+name: iOS submit to App Store
+
+# Submits a build ALREADY in TestFlight (see ios-release.yml) to App Store review:
+# creates the version, attaches the build, sets the release notes from
+# Native Mobile/iOS/whatsnew/whatsnew-en-US, submits. No build, no sign-in.
+# "check" (the default) only reads. Refuses a build nobody installed from TestFlight.
+# Logic + tests: tools/release/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 1.0.4"
+        required: true
+      build:
+        description: "TestFlight build number, e.g. 91"
+        required: true
+      releaseType:
+        description: "After approval: go live automatically, or wait for a manual release"
+        type: choice
+        options: [AFTER_APPROVAL, MANUAL]
+        default: AFTER_APPROVAL
+      allowUntested:
+        description: "Release even if untested (no TestFlight installs)"
+        type: boolean
+        default: false
+      mode:
+        description: "check = change nothing; release = submit to Apple"
+        type: choice
+        options: [check, release]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency: app-store
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the release scripts
+        run: python3 -m unittest discover -s tools/release
+      - name: Submit
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          ALLOW_UNTESTED: ${{ inputs.allowUntested }}
+          MODE: ${{ inputs.mode }}
+          NOTES_FILE: Native Mobile/iOS/whatsnew/whatsnew-en-US
+        run: python3 tools/release/appstore_submit.py
