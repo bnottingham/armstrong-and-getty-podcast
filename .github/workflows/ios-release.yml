@@ -20,8 +20,8 @@ permissions:
 jobs:
   ios:
     name: Archive + upload to TestFlight
-    # macos-26: the Cast SDK links against iOS 26 SDK frameworks (see android-release.yml)
-    runs-on: macos-26
+    # xcode-27: from April 2027 Apple only accepts uploads built with the iOS 27 SDK.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,10 +29,11 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Select newest installed Xcode
+      - name: Select newest installed Xcode 27 (never a beta; Apple rejects those)
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version | grep '^27\.'
       - name: Fetch Google Cast SDK (cinterop dependency, gitignored)
         working-directory: Native Mobile
         run: ./scripts/fetch_cast_sdk.sh
